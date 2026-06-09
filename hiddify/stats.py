@@ -66,6 +66,22 @@ def parse_server_stats(admin_stats: dict) -> ServerStats:
 
 
 @dataclass
+class UserUsage:
+    name: str
+    usage: float
+    limit: float
+    is_active: bool = True
+
+    @property
+    def remaining(self) -> float:
+        return self.limit - self.usage
+
+    @property
+    def usage_pct(self) -> float:
+        return usage_percent(self.usage, self.limit)
+
+
+@dataclass
 class SellerStats:
     name: str
     usage_limit: float
@@ -74,6 +90,7 @@ class SellerStats:
     total_limit: float = 0.0   # sum of users' usage_limit (GB)
     panel_total_usage: float = 0.0  # from server_status
     server: ServerStats = field(default_factory=ServerStats)
+    users: list["UserUsage"] = field(default_factory=list)  # active users
     error: str | None = None
 
     @property
@@ -151,6 +168,8 @@ def build_report(users: list[dict], sellers: list[Seller],
                 ss.total_usage += usage
                 ss.total_limit += limit
                 ss.active_users += 1
+                ss.users.append(
+                    UserUsage(user.get("name", "?"), usage, limit, True))
 
     # Attach per-seller server status (parsed).
     for s in sellers:

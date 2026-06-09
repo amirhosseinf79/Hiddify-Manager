@@ -36,6 +36,7 @@ def _snapshot(report: Report) -> dict:
                 "usage": round(s.total_usage, 3),
                 "limit": round(s.total_limit, 3),
                 "remaining": round(s.total_remaining, 3),
+                "panel_usage": round(s.panel_total_usage, 3),
                 "active_users": s.active_users,
             }
             for s in report.sellers

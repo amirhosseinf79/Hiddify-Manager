@@ -7,6 +7,7 @@ Charts produced:
   * line — trends across runs from history.json:
              total usage / remaining, active users,
              per-seller usage, server CPU/RAM/Disk
+  * per-seller — one usage trend per seller (see render_per_seller)
 """
 from __future__ import annotations
 
@@ -173,8 +174,59 @@ def line_server_resources(history: list[dict], out_dir: Path) -> Path | None:
     return _save(fig, out_dir / "line_server_resources.png")
 
 
+# --------------------------------------------------------------------------
+# Per-seller trend charts
+# --------------------------------------------------------------------------
+
+def _safe_name(name: str) -> str:
+    return "".join(c if c.isalnum() else "_" for c in name).lower()
+
+
+def line_one_seller(seller_name: str, history: list[dict],
+                    out_dir: Path, cap: float | None = None) -> Path | None:
+    """Usage / remaining trend for a single seller, from history.
+
+    ``cap`` is the seller's panel usage limit; when positive it is drawn as a
+    horizontal reference line."""
+    points = [(r, r.get("sellers", {}).get(seller_name)) for r in history]
+    points = [(r, sd) for r, sd in points if sd is not None]
+    if not points:
+        return None
+    t = _parse_times([r for r, _ in points])
+    usage = [sd.get("usage", 0) for _, sd in points]
+    remaining = [sd.get("remaining", 0) for _, sd in points]
+    limit = [sd.get("limit", 0) for _, sd in points]
+    panel = [sd.get("panel_usage", 0) for _, sd in points]
+    fig, ax = plt.subplots(figsize=(7.5, 3.2))
+    ax.plot(t, usage, marker="o", label="Users usage", color="#2f6fed")
+    if any(panel):
+        ax.plot(t, panel, marker="D", markersize=4, label="Panel usage",
+                color="#7e3ff2")
+    ax.plot(t, remaining, marker="s", label="Remaining", color="#e0892e")
+    ax.plot(t, limit, marker="^", linestyle="--", label="Quota", color="#54a24b")
+    if cap and cap > 0:
+        ax.axhline(cap, linestyle=":", linewidth=1.6, color="#d1453b",
+                   label=f"Seller cap ({cap:g} GB)")
+    ax.set_ylabel("GB")
+    ax.set_title(f"{seller_name} - Usage Trend")
+    ax.legend(fontsize=7)
+    _fmt_time_axis(ax)
+    return _save(fig, out_dir / f"line_seller_{_safe_name(seller_name)}.png")
+
+
+def render_per_seller(report: Report, history: list[dict],
+                      out_dir: Path) -> dict[str, Path]:
+    """One trend chart per seller. Mapping seller name -> chart path."""
+    out: dict[str, Path] = {}
+    for s in report.sellers:
+        path = line_one_seller(s.name, history, out_dir, s.usage_limit)
+        if path is not None:
+            out[s.name] = path
+    return out
+
+
 def render_all(report: Report, history: list[dict], out_dir: Path) -> dict[str, Path]:
-    """Render every chart; returns mapping of logical name -> file path
+    """Render every shared chart; returns mapping of logical name -> file path
     (skipping any that had no data)."""
     builders = {
         "pie_usage_share": lambda: pie_usage_share(report, out_dir),
