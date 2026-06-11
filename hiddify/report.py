@@ -171,7 +171,7 @@ def _seller_page(seller, styles, chart_path) -> list:
 
 
 def build_pdf(report: Report, charts, out_path: Path,
-              history_len: int = 0, seller_charts=None) -> Path:
+              history_len: int = 0, seller_charts=None, panel_charts=None) -> Path:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     styles = _styles()
     doc = SimpleDocTemplate(
@@ -189,22 +189,37 @@ def build_pdf(report: Report, charts, out_path: Path,
         f"  -  {history_len} run(s) in history", styles["Sub"]))
     story.append(Spacer(1, 0.4 * cm))
 
-    owner = report.owner_server()
     summary = [
         ("Total users", str(report.total_users)),
         ("Active users", str(report.active_users)),
         ("All total usage (GB)", _fmt(report.all_total_usage)),
         ("All total quota (GB)", _fmt(report.all_total_limit)),
         ("All total remaining (GB)", _fmt(report.all_total_remaining)),
-        ("Online now / 24h", f"{owner.online_now} / {owner.online_24h}"),
-        ("CPU", f"{owner.cpu_percent:.1f}%"),
-        ("RAM (used/total GB)", f"{owner.ram_used_gb:.1f} / {owner.ram_total_gb:.1f}"),
-        ("Disk (used/total GB)", f"{owner.disk_used_gb:.1f} / {owner.disk_total_gb:.1f}"),
-        ("Connections / unique IPs",
-         f"{owner.total_connections} / {owner.total_unique_ips}"),
     ]
     story.append(Paragraph("Summary", styles["Sec"]))
     story.append(_kv_table(summary))
+
+    # --- Per-panel server status --------------------------------------------
+    panel_charts = panel_charts or {}
+    for owner in report.owners():
+        sv = owner.server
+        rows = [
+            ("Admin (owner)", owner.name),
+            ("Online now / 24h", f"{sv.online_now} / {sv.online_24h}"),
+            ("CPU", f"{sv.cpu_percent:.1f}%"),
+            ("RAM (used/total GB)", f"{sv.ram_used_gb:.1f} / {sv.ram_total_gb:.1f}"),
+            ("Disk (used/total GB)", f"{sv.disk_used_gb:.1f} / {sv.disk_total_gb:.1f}"),
+            ("Connections / unique IPs",
+             f"{sv.total_connections} / {sv.total_unique_ips}"),
+        ]
+        if owner.error:
+            rows.append(("Error", owner.error))
+        story.append(Paragraph(f"Panel Status - {owner.panel}", styles["Sec"]))
+        story.append(_kv_table(rows))
+        chart = panel_charts.get(owner.panel)
+        if chart is not None:
+            story.append(Spacer(1, 0.2 * cm))
+            story.append(_img(chart, width=15 * cm))
 
     # --- Per-seller table --------------------------------------------------
     story.append(Paragraph("Per-Seller Breakdown", styles["Sec"]))
@@ -233,8 +248,7 @@ def build_pdf(report: Report, charts, out_path: Path,
                ("bar_usage_vs_limit", "Usage vs Quota by Seller")]
     trend = [("line_totals", "Aggregate Trends"),
              ("line_active_users", "User Counts Trend"),
-             ("line_seller_usage", "Per-Seller Usage Trend"),
-             ("line_server_resources", "Server Resources Trend")]
+             ("line_seller_usage", "Per-Seller Usage Trend")]
 
     if any(k in charts for k, _ in current):
         story.append(PageBreak())

@@ -148,20 +148,39 @@ def line_seller_usage(history: list[dict], out_dir: Path) -> Path | None:
     return _save(fig, out_dir / "line_seller_usage.png")
 
 
-def line_server_resources(history: list[dict], out_dir: Path) -> Path | None:
+def line_server_resources(history: list[dict], out_dir: Path,
+                          panel: str | None = None) -> Path | None:
+    """Server CPU/RAM/Disk trend.
+
+    If ``panel`` is given, reads that panel's stats from the per-run
+    ``"servers"`` mapping (falling back to the legacy single ``"server"``
+    key for older history records). With no ``panel``, uses the legacy
+    ``"server"`` key (the primary panel's admin).
+    """
     if len(history) < 1:
         return None
+
+    def srv(rec: dict) -> dict:
+        if panel:
+            s = rec.get("servers", {}).get(panel)
+            if s is not None:
+                return s
+        return rec.get("server", {})
+
     t = _parse_times(history)
-    cpu = [r.get("server", {}).get("cpu_percent", 0) for r in history]
-    ram_used = [r.get("server", {}).get("ram_used_gb", 0) for r in history]
-    ram_total = [r.get("server", {}).get("ram_total_gb", 0) for r in history]
-    disk_used = [r.get("server", {}).get("disk_used_gb", 0) for r in history]
-    disk_total = [r.get("server", {}).get("disk_total_gb", 0) for r in history]
+    cpu = [srv(r).get("cpu_percent", 0) for r in history]
+    ram_used = [srv(r).get("ram_used_gb", 0) for r in history]
+    ram_total = [srv(r).get("ram_total_gb", 0) for r in history]
+    disk_used = [srv(r).get("disk_used_gb", 0) for r in history]
+    disk_total = [srv(r).get("disk_total_gb", 0) for r in history]
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
     ax1.plot(t, cpu, marker="o", color="#d1453b", label="CPU %")
     ax1.set_ylabel("CPU %")
-    ax1.set_title("Server Resources Over Time")
+    title = "Server Resources Over Time"
+    if panel:
+        title += f" - {panel}"
+    ax1.set_title(title)
     ax1.legend(loc="upper left")
 
     ax2.plot(t, ram_used, marker="o", color="#2f6fed", label="RAM used")
@@ -171,7 +190,9 @@ def line_server_resources(history: list[dict], out_dir: Path) -> Path | None:
     ax2.set_ylabel("GB")
     ax2.legend(ncol=2, fontsize=7)
     _fmt_time_axis(ax2)
-    return _save(fig, out_dir / "line_server_resources.png")
+    fname = (f"line_server_resources_{_safe_name(panel)}.png" if panel
+             else "line_server_resources.png")
+    return _save(fig, out_dir / fname)
 
 
 # --------------------------------------------------------------------------
@@ -225,6 +246,17 @@ def render_per_seller(report: Report, history: list[dict],
     return out
 
 
+def render_per_panel_server(report: Report, history: list[dict],
+                            out_dir: Path) -> dict[str, Path]:
+    """One server-resources trend chart per panel. Mapping panel name -> path."""
+    out: dict[str, Path] = {}
+    for s in report.owners():
+        path = line_server_resources(history, out_dir, panel=s.panel)
+        if path is not None:
+            out[s.panel] = path
+    return out
+
+
 def render_all(report: Report, history: list[dict], out_dir: Path) -> dict[str, Path]:
     """Render every shared chart; returns mapping of logical name -> file path
     (skipping any that had no data)."""
@@ -234,7 +266,6 @@ def render_all(report: Report, history: list[dict], out_dir: Path) -> dict[str, 
         "line_totals": lambda: line_totals(history, out_dir),
         "line_active_users": lambda: line_active_users(history, out_dir),
         "line_seller_usage": lambda: line_seller_usage(history, out_dir),
-        "line_server_resources": lambda: line_server_resources(history, out_dir),
     }
     out: dict[str, Path] = {}
     for name, fn in builders.items():

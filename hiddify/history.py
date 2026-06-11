@@ -12,6 +12,18 @@ import config
 from hiddify.stats import Report
 
 
+def _server_dict(server) -> dict:
+    return {
+        "cpu_percent": round(server.cpu_percent, 2),
+        "ram_used_gb": round(server.ram_used_gb, 2),
+        "ram_total_gb": round(server.ram_total_gb, 2),
+        "disk_used_gb": round(server.disk_used_gb, 2),
+        "disk_total_gb": round(server.disk_total_gb, 2),
+        "online_now": server.online_now,
+        "online_24h": server.online_24h,
+    }
+
+
 def _snapshot(report: Report) -> dict:
     """Flatten a Report into a serialisable, history-friendly record."""
     owner = report.owner_server()
@@ -22,15 +34,10 @@ def _snapshot(report: Report) -> dict:
         "all_total_usage": round(report.all_total_usage, 3),
         "all_total_limit": round(report.all_total_limit, 3),
         "all_total_remaining": round(report.all_total_remaining, 3),
-        "server": {
-            "cpu_percent": round(owner.cpu_percent, 2),
-            "ram_used_gb": round(owner.ram_used_gb, 2),
-            "ram_total_gb": round(owner.ram_total_gb, 2),
-            "disk_used_gb": round(owner.disk_used_gb, 2),
-            "disk_total_gb": round(owner.disk_total_gb, 2),
-            "online_now": owner.online_now,
-            "online_24h": owner.online_24h,
-        },
+        # Kept for backward compatibility: primary panel's admin server stats.
+        "server": _server_dict(owner),
+        # Per-panel admin server stats, keyed by panel name.
+        "servers": {s.panel: _server_dict(s.server) for s in report.owners()},
         "sellers": {
             s.name: {
                 "usage": round(s.total_usage, 3),

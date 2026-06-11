@@ -119,12 +119,15 @@ def main(argv=None) -> int:
 
     charts: dict = {}
     seller_charts: dict = {}
+    panel_charts: dict = {}
     if want_charts:
         charts = charts_mod.render_all(report, history, config.OUTPUT_DIR)
         seller_charts = charts_mod.render_per_seller(
             report, history, config.OUTPUT_DIR)
-        print(f"\nRendered {len(charts) + len(seller_charts)} chart(s) "
-              f"to {config.OUTPUT_DIR}")
+        panel_charts = charts_mod.render_per_panel_server(
+            report, history, config.OUTPUT_DIR)
+        print(f"\nRendered {len(charts) + len(seller_charts) + len(panel_charts)} "
+              f"chart(s) to {config.OUTPUT_DIR}")
 
     if want_pdf:
         pdf_path = (config.OUTPUT_DIR /
@@ -134,7 +137,8 @@ def main(argv=None) -> int:
             pdf_path = Path(args.pdf_path)
         report_mod.build_pdf(report, charts, pdf_path,
                              history_len=len(history),
-                             seller_charts=seller_charts)
+                             seller_charts=seller_charts,
+                             panel_charts=panel_charts)
         print(f"PDF written to {pdf_path}")
 
     return 0
@@ -144,25 +148,38 @@ def _report_from_snapshot(rec: dict) -> Report:
     """Minimal Report reconstruction from a history record (for --history-only)."""
     from hiddify.stats import SellerStats, ServerStats
 
-    # Determine the primary panel's admin seller name (its server stats are
-    # what got snapshotted under the top-level "server" key).
-    primary_owner_name = None
+    # Map each owner seller name -> its panel name, in panel order.
+    owner_to_panel: dict[str, str] = {}
     try:
-        owners = config.all_owners(config.load_panels())
-        if owners:
-            primary_owner_name = owners[0].name
+        for o in config.all_owners(config.load_panels()):
+            owner_to_panel[o.name] = o.panel
     except RuntimeError:
         pass
 
+    if not owner_to_panel:
+        # No (or invalid) panel config — fall back to legacy single-owner
+        # behaviour: treat a seller literally named "Owner" as the admin.
+        if "Owner" in rec.get("sellers", {}):
+            owner_to_panel["Owner"] = ""
+
+    primary_owner_name = next(iter(owner_to_panel), None)
+    servers = rec.get("servers", {})
+    legacy_server = rec.get("server", {})
+
     sellers = []
     for name, sd in rec.get("sellers", {}).items():
-        is_owner = (name == primary_owner_name) if primary_owner_name else (name == "Owner")
-        ss = SellerStats(name=name, usage_limit=config.UNLIMITED, is_owner=is_owner)
+        panel = owner_to_panel.get(name)
+        is_owner = panel is not None
+        ss = SellerStats(name=name, usage_limit=config.UNLIMITED,
+                         is_owner=is_owner, panel=panel or "")
         ss.active_users = sd.get("active_users", 0)
         ss.total_usage = sd.get("usage", 0)
         ss.total_limit = sd.get("limit", 0)
         if is_owner:
-            srv = rec.get("server", {})
+            srv = servers.get(panel)
+            if srv is None and name == primary_owner_name:
+                srv = legacy_server
+            srv = srv or {}
             ss.server = ServerStats(
                 cpu_percent=srv.get("cpu_percent", 0),
                 ram_used_gb=srv.get("ram_used_gb", 0),
