@@ -7,10 +7,12 @@ produces a PDF report with pie, bar and trend (line) charts.
 ## Project layout
 
 ```
-config.py            Settings + seller metadata; loads secrets from .env
-.env / .env.example  Secrets (base URL + per-seller API keys) — .env is gitignored
-main.py              CLI entry point
-manage.py            Deprecated shim -> main.py
+config.py                 Settings + seller/panel loader (reads data/sellers.json)
+data/sellers.json          Panel config: per-seller API keys, base URLs, limits
+                            — gitignored, contains secrets
+data/sellers.example.json  Template for sellers.json
+main.py                    CLI entry point
+manage.py                  Deprecated shim -> main.py
 hiddify/
   api.py             HiddifyClient: HTTP access, parallel server_status fetch
   stats.py           Pure aggregation (users + status -> Report dataclasses)
@@ -25,8 +27,15 @@ output/              Generated charts (.png) and reports (.pdf)
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env   # then fill in HIDDIFY_BASE_URL and SELLER_KEY_* values
+cp data/sellers.example.json data/sellers.json   # then fill in real keys/URLs/limits
 ```
+
+`data/sellers.json` defines every seller (panel admin API key, optional
+per-seller `base_url`, `usage_limit`, `users_limit`) plus an optional
+`default_base_url` used by any seller that doesn't set its own `base_url`.
+Exactly one seller must be named `"Owner"` — its key is also used as the
+global admin key for listing all users. The file is gitignored since it
+contains secrets.
 
 ## Usage
 
@@ -43,7 +52,8 @@ python main.py --pdf-path out.pdf
 ## What changed from the original script
 
 - Split the single `manage.py` into a testable package; no logic in import side-effects.
-- Secrets moved out of source into `.env` (`config.py` injects per-seller keys).
+- Secrets moved out of source into `data/sellers.json` (gitignored); `config.py`
+  loads per-seller keys, panel base URLs, and usage/user limits from it.
 - Per-seller `server_status` calls now run concurrently (thread pool) instead of
   one-by-one; a failing panel is captured per-seller instead of aborting the run.
 - Each run is snapshotted to `data/history.json` for trend analysis.

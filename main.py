@@ -46,8 +46,9 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def fetch_report(workers: int) -> Report:
     sellers = config.load_sellers()
+    owner = config.get_owner(sellers)
     with HiddifyClient(max_workers=workers) as client:
-        users = client.get_users(config.owner_key(sellers))
+        users = client.get_users(owner.key, owner.base_url)
         status_by_seller = client.get_all_server_status(sellers)
     return build_report(users, sellers, status_by_seller)
 
