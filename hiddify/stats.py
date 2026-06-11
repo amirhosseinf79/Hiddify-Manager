@@ -92,6 +92,8 @@ class SellerStats:
     server: ServerStats = field(default_factory=ServerStats)
     users: list["UserUsage"] = field(default_factory=list)  # active users
     error: str | None = None
+    panel: str = ""           # name of the panel this seller belongs to
+    is_owner: bool = False    # this seller's key is its panel's admin key
 
     @property
     def total_remaining(self) -> float:
@@ -134,10 +136,15 @@ class Report:
         return sum(s.total_remaining for s in self.sellers)
 
     def owner_server(self) -> ServerStats:
+        """Server stats for the primary panel's admin (first ``is_owner``)."""
         for s in self.sellers:
-            if s.name == "Owner":
+            if s.is_owner:
                 return s.server
         return ServerStats()
+
+    def owners(self) -> list["SellerStats"]:
+        """All panel-admin sellers, one per panel, in panel order."""
+        return [s for s in self.sellers if s.is_owner]
 
 
 def build_report(users: list[dict], sellers: list[Seller],
@@ -146,7 +153,8 @@ def build_report(users: list[dict], sellers: list[Seller],
     key_to_stats: dict[str, SellerStats] = {}
     seller_stats: list[SellerStats] = []
     for s in sellers:
-        ss = SellerStats(name=s.name, usage_limit=s.usage_limit)
+        ss = SellerStats(name=s.name, usage_limit=s.usage_limit,
+                          panel=s.panel, is_owner=s.is_owner)
         seller_stats.append(ss)
         key_to_stats[s.key] = ss
 

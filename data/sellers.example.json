@@ -1,60 +1,48 @@
 {
-  "default_base_url": "https://your-panel.example.com/PROXY_PATH/api/v2/admin",
-  "sellers": [
+  "panels": [
     {
-      "name": "Owner",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": -1,
-      "users_limit": -1
+      "name": "Panel-DE",
+      "base_url": "https://your-panel-de.example.com/PROXY_PATH/api/v2/admin",
+      "owner": "Owner-DE",
+      "sellers": [
+        {
+          "name": "Owner-DE",
+          "key": "00000000-0000-0000-0000-000000000000",
+          "usage_limit": -1,
+          "users_limit": -1
+        },
+        {
+          "name": "Nima-DE",
+          "key": "00000000-0000-0000-0000-000000000000",
+          "usage_limit": -1,
+          "users_limit": -1
+        },
+        {
+          "name": "Vahid",
+          "key": "00000000-0000-0000-0000-000000000000",
+          "usage_limit": 1000,
+          "users_limit": -1
+        }
+      ]
     },
     {
-      "name": "Nima",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": -1,
-      "users_limit": -1
-    },
-    {
-      "name": "Ali",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": -1,
-      "users_limit": -1
-    },
-    {
-      "name": "Saeed",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": -1,
-      "users_limit": -1
-    },
-    {
-      "name": "Vahid",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": 1000,
-      "users_limit": -1
-    },
-    {
-      "name": "Yaser",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": 1516,
-      "users_limit": -1
-    },
-    {
-      "name": "Mhsa",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": 500,
-      "users_limit": -1
-    },
-    {
-      "name": "Khayam",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": 500,
-      "users_limit": -1
-    },
-    {
-      "name": "Mahdi",
-      "key": "00000000-0000-0000-0000-000000000000",
-      "usage_limit": 500,
-      "users_limit": -1,
-      "base_url": "https://another-panel.example.com/PROXY_PATH/api/v2/admin"
+      "name": "Panel-US",
+      "base_url": "https://your-panel-us.example.com/PROXY_PATH/api/v2/admin",
+      "owner": "Owner-US",
+      "sellers": [
+        {
+          "name": "Owner-US",
+          "key": "00000000-0000-0000-0000-000000000000",
+          "usage_limit": -1,
+          "users_limit": -1
+        },
+        {
+          "name": "Nima-US",
+          "key": "00000000-0000-0000-0000-000000000000",
+          "usage_limit": -1,
+          "users_limit": -1
+        }
+      ]
     }
   ]
 }

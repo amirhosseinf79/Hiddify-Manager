@@ -45,10 +45,12 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 
 def fetch_report(workers: int) -> Report:
-    sellers = config.load_sellers()
-    owner = config.get_owner(sellers)
+    panels = config.load_panels()
+    sellers = config.all_sellers(panels)
     with HiddifyClient(max_workers=workers) as client:
-        users = client.get_users(owner.key, owner.base_url)
+        users: list[dict] = []
+        for panel in panels:
+            users.extend(client.get_users(panel.owner.key, panel.base_url))
         status_by_seller = client.get_all_server_status(sellers)
     return build_report(users, sellers, status_by_seller)
 
@@ -67,11 +69,12 @@ def print_summary(report: Report) -> None:
             f" [ERROR: {s.error}]" if s.error else "")
         cap = s.usage_limit_display
         cap_str = "inf" if cap == math.inf else f"{cap:.2f}"
-        print(f"Seller: {s.name} | ({s.active_users} users){flag}")
+        panel_tag = f" [{s.panel}]" if s.panel else ""
+        print(f"Seller: {s.name}{panel_tag} | ({s.active_users} users){flag}")
         print(f"Seller Usage: {s.panel_total_usage:.2f} / {cap_str} GB")
         print(f"Users usage: {s.total_usage:.2f} / {cap_str} GB "
               f"| ({s.total_remaining:.2f} GB left)")
-        if s.name == "Owner" and not s.error:
+        if s.is_owner and not s.error:
             sv = s.server
             print()
             print(f"Online now/24h: {sv.online_now} / {sv.online_24h}")
@@ -140,13 +143,25 @@ def main(argv=None) -> int:
 def _report_from_snapshot(rec: dict) -> Report:
     """Minimal Report reconstruction from a history record (for --history-only)."""
     from hiddify.stats import SellerStats, ServerStats
+
+    # Determine the primary panel's admin seller name (its server stats are
+    # what got snapshotted under the top-level "server" key).
+    primary_owner_name = None
+    try:
+        owners = config.all_owners(config.load_panels())
+        if owners:
+            primary_owner_name = owners[0].name
+    except RuntimeError:
+        pass
+
     sellers = []
     for name, sd in rec.get("sellers", {}).items():
-        ss = SellerStats(name=name, usage_limit=config.UNLIMITED)
+        is_owner = (name == primary_owner_name) if primary_owner_name else (name == "Owner")
+        ss = SellerStats(name=name, usage_limit=config.UNLIMITED, is_owner=is_owner)
         ss.active_users = sd.get("active_users", 0)
         ss.total_usage = sd.get("usage", 0)
         ss.total_limit = sd.get("limit", 0)
-        if name == "Owner":
+        if is_owner:
             srv = rec.get("server", {})
             ss.server = ServerStats(
                 cpu_percent=srv.get("cpu_percent", 0),

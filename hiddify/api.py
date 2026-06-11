@@ -15,7 +15,7 @@ class HiddifyClient:
     A single ``requests.Session`` is reused for connection pooling, and
     per-seller status calls are issued concurrently from a thread pool.
     Each seller may live on its own panel instance, so the base URL is
-    supplied per-call (each ``Seller.base_url`` from ``config.load_sellers``)
+    supplied per-call (each ``Seller.base_url`` from ``config.load_panels``)
     rather than fixed at construction time.
     """
 

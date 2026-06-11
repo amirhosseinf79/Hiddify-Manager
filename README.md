@@ -7,9 +7,9 @@ produces a PDF report with pie, bar and trend (line) charts.
 ## Project layout
 
 ```
-config.py                 Settings + seller/panel loader (reads data/sellers.json)
-data/sellers.json          Panel config: per-seller API keys, base URLs, limits
-                            — gitignored, contains secrets
+config.py                 Settings + panel/seller loader (reads data/sellers.json)
+data/sellers.json          Panel config: panels, each with its own base URL,
+                            admin ("owner") key, and sellers — gitignored, contains secrets
 data/sellers.example.json  Template for sellers.json
 main.py                    CLI entry point
 manage.py                  Deprecated shim -> main.py
@@ -27,15 +27,40 @@ output/              Generated charts (.png) and reports (.pdf)
 
 ```bash
 pip install -r requirements.txt
-cp data/sellers.example.json data/sellers.json   # then fill in real keys/URLs/limits
+cp data/sellers.example.json data/sellers.json   # then fill in real panels/keys/URLs/limits
 ```
 
-`data/sellers.json` defines every seller (panel admin API key, optional
-per-seller `base_url`, `usage_limit`, `users_limit`) plus an optional
-`default_base_url` used by any seller that doesn't set its own `base_url`.
-Exactly one seller must be named `"Owner"` — its key is also used as the
-global admin key for listing all users. The file is gitignored since it
-contains secrets.
+`data/sellers.json` is a list of independent **panels**. Each panel has its
+own `base_url`, an `owner` (the name of the seller in that panel whose key
+is the panel's global admin key, used to list all of that panel's users),
+and a `sellers` list (each with its own API `key`, optional `usage_limit`
+and `users_limit`, both default -1 = unlimited). Seller names must be
+unique across all panels. The file is gitignored since it contains secrets.
+
+```json
+{
+  "panels": [
+    {
+      "name": "Panel-DE",
+      "base_url": "https://panel-a.example.com/PROXY/api/v2/admin",
+      "owner": "Owner",
+      "sellers": [
+        {"name": "Owner", "key": "...", "usage_limit": -1, "users_limit": -1},
+        {"name": "Nima-DE", "key": "...", "usage_limit": 1000}
+      ]
+    },
+    {
+      "name": "Panel-US",
+      "base_url": "https://panel-b.example.com/PROXY/api/v2/admin",
+      "owner": "Owner-US",
+      "sellers": [
+        {"name": "Owner-US", "key": "...", "usage_limit": -1, "users_limit": -1},
+        {"name": "Nima-US", "key": "...", "usage_limit": 1000}
+      ]
+    }
+  ]
+}
+```
 
 ## Usage
 
@@ -54,6 +79,9 @@ python main.py --pdf-path out.pdf
 - Split the single `manage.py` into a testable package; no logic in import side-effects.
 - Secrets moved out of source into `data/sellers.json` (gitignored); `config.py`
   loads per-seller keys, panel base URLs, and usage/user limits from it.
+- Supports multiple independent panels (different base URLs / hosts), each
+  with its own admin key — users and server status are fetched per panel
+  and merged into one report.
 - Per-seller `server_status` calls now run concurrently (thread pool) instead of
   one-by-one; a failing panel is captured per-seller instead of aborting the run.
 - Each run is snapshotted to `data/history.json` for trend analysis.
